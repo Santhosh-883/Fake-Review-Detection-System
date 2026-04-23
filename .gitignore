@@ -1,0 +1,9 @@
+/datasets
+/trained_models
+/catboost_info
+/fake_review_detection/catboost_info
+/fake_review_detection/trained_models
+/fake_review_detection/datasets
+/fake_review_detection/venv
+/fake_review_detection/__pycache__
+/testdatsets

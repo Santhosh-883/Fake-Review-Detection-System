@@ -1,0 +1,55 @@
+Fake Review Detection Codebase Explanation
+
+This project implements a Machine Learning pipeline to detect fake reviews. It combines Natural Language Processing (NLP) techniques on the review text with behavioral analysis of the users to classify a review as 'Fake' or 'Genuine'. 
+
+Here is a breakdown of what each file does:
+
+1. `data_loader.py`
+   Responsible for reading the review datasets into Pandas DataFrames. It loads the Amazon Electronics dataset from a compressed JSONL file (`.jsonl.gz`) and a Deceptive Opinion dataset from a CSV file.
+
+2. `preprocessing.py`
+   Contains functions to clean the raw review text. It converts text to lowercase, removes punctuation and numbers, filters out common stop words, and lemmatizes the words (reduces them to their root lexical form) using the NLTK library.
+
+3. `feature_engineering.py`
+   This file extracts numerical features from the raw data to be fed into the Machine Learning model. It creates:
+   - Behavioral Features: Aggregates user activity, such as number of reviews left, average rating given, variance in ratings, time gap between reviews, and reviews per active day.
+   - Text Metadata Features: Calculates the length of the review and its sentiment score (using VADER sentiment analysis).
+   - TF-IDF Features: Converts the cleaned text into numerical vectors using Term Frequency-Inverse Document Frequency (TF-IDF).
+   - `fuse_features()`: Combines behavioral features, metadata, and the TF-IDF matrix into a single sparse matrix.
+
+4. `evaluate_model.py`
+   Provides functions to evaluate the trained model's performance using metrics like Accuracy, Precision, Recall, F1 Score, and ROC-AUC. It can also generate a heatmap confusion matrix plot. Notably, it contains a rule-based `calculate_user_trust_score` function that assigns a trust score (0-100) to users; penalties are applied for suspicious behavior like too many reviews per day, extreme average ratings, or leaving consecutive reviews in extremely short amounts of time.
+
+5. `train_model.py`
+   Handles the training of the Machine Learning models. Because the dataset is massive and cannot fit into the computer's memory, this file uses "Out-of-Core" (incremental) learning, feeding data to the models in small chunks. 
+   
+   We train 10 highly popular Machine Learning models often cited in academic journals for fake review detection, 5 of which are GPU-accelerated:
+   
+   --- The GPU Accelerated Models (XGBoost) ---
+   1. XGBoost Gradient Boosting: A highly popular, powerful model that builds "decision trees" sequentially, where each new tree corrects the mistakes of the previous one. It's incredibly fast on the GPU.
+   2. XGBoost Random Forest: Instead of building trees sequentially, it builds many trees independently at the same time and takes a majority vote.
+   3. XGBoost Deep Trees: Allows the trees to grow very deep to catch extremely complex, hidden patterns in fake reviews.
+   4. XGBoost DART: A variation that randomly "drops" (ignores) some trees during training. This forces the model to not rely too heavily on any single tree, making it highly robust.
+   5. XGBoost Fast Shallow: Uses very short, simple trees to prevent "overthinking" the data.
+
+   --- The CPU Incremental Models ---
+   6. Logistic Regression: A classic model that finds the mathematical "center" of the data and draws a line to separate 'Fake' from 'Genuine'.
+   7. Support Vector Machine (SVM): Tries to find the widest possible gap between the Fake and Genuine reviews to separate them with high confidence.
+   8. Neural Network (MLP): A "mini-brain" inspired by human neurons. It learns complex patterns through layers of interconnected mathematical nodes.
+   9. Naive Bayes: A famous probability model. It calculates the odds of a review being fake based on how often certain suspicious words appear.
+   10. Passive Aggressive Classifier: Designed for continuous data streams. It remains "Passive" if it gets a prediction right, but aggressively updates its math if it gets a prediction wrong.
+
+6. `predict.py`
+   Provides a programmatic interface (`FakeReviewPredictor` class and a `predict_review` function) for running inference. It loads the saved ML model and TF-IDF vectorizer, takes a new review and user ID, processes them through the pipeline, and outputs a prediction (Fake/Genuine) along with its probability score.
+
+7. `test_new_dataset.py`
+   A command-line script to test the model on completely new datasets. It reads a `.jsonl.gz` file, auto-detects column names, runs the entire preprocessing and feature extraction pipeline on the batch, predicts the labels, and saves the labeled results to a structured CSV file.
+
+8. `main.py`
+   The main entry script that orchestrates the entire pipeline. It:
+   - Loads the data using `data_loader.py`
+   - Cleans the text using `preprocessing.py`
+   - Extracts all features using `feature_engineering.py`
+   - Calculates the 'User Trust Score' using `evaluate_model.py`, which it uses as the ground truth label (`is_fake` = trust score < 70) for training!
+   - Trains and evaluates the model using `train_model.py` and `evaluate_model.py`
+   - Tests a sample string prediction using `predict.py`
